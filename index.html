@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Carta</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --cream: #f5efe6;
+    --parchment: #ede0cc;
+    --ink: #2c1f0e;
+    --wax: #8b2c2c;
+    --gold: #c9a84c;
+    --shadow: rgba(44,31,14,0.18);
+  }
+
+  body {
+    min-height: 100vh;
+    background: radial-gradient(ellipse at 60% 30%, #2a1a0e 0%, #0f0a05 70%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Cormorant Garamond', serif;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* Dust particles */
+  .particles { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+  .particle {
+    position: absolute;
+    width: 2px; height: 2px;
+    background: var(--gold);
+    border-radius: 50%;
+    opacity: 0;
+    animation: drift var(--d, 8s) var(--delay, 0s) infinite ease-in-out;
+  }
+  @keyframes drift {
+    0%   { transform: translateY(100vh) translateX(0); opacity: 0; }
+    10%  { opacity: 0.4; }
+    90%  { opacity: 0.2; }
+    100% { transform: translateY(-10vh) translateX(var(--x, 20px)); opacity: 0; }
+  }
+
+  /* ── SOBRE ── */
+  #scene {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+  }
+
+  .hint {
+    color: var(--gold);
+    font-size: 0.95rem;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    opacity: 0.7;
+    animation: pulse 2.5s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:0.4} 50%{opacity:0.85} }
+
+  .envelope-wrap {
+    cursor: pointer;
+    position: relative;
+    width: 320px;
+    height: 220px;
+    filter: drop-shadow(0 20px 40px rgba(0,0,0,0.7));
+    transition: transform 0.3s ease;
+  }
+  .envelope-wrap:hover { transform: translateY(-6px) scale(1.02); }
+
+  /* Cuerpo del sobre */
+  .env-body {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(160deg, #e8d5b5 0%, #d4ba8a 100%);
+    border-radius: 4px 4px 10px 10px;
+    box-shadow: inset 0 -2px 8px rgba(0,0,0,0.15);
+  }
+  /* Líneas V del interior */
+  .env-body::before, .env-body::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    width: 0;
+    border-style: solid;
+  }
+  .env-body::before {
+    left: 0;
+    border-width: 0 0 110px 160px;
+    border-color: transparent transparent #c9a56a transparent;
+  }
+  .env-body::after {
+    right: 0;
+    border-width: 110px 160px 0 0;
+    border-color: #c9a56a transparent transparent transparent;
+  }
+
+  /* Solapa inferior */
+  .flap-bottom {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 110px;
+    overflow: hidden;
+  }
+  .flap-bottom::before {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 50%;
+    transform: translateX(-50%);
+    border-left: 160px solid transparent;
+    border-right: 160px solid transparent;
+    border-bottom: 110px solid #c5a05d;
+  }
+
+  /* Solapa superior (tapa) */
+  .flap-top {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 0;
+    transform-origin: top center;
+    transform-style: preserve-3d;
+    transition: transform 0.7s cubic-bezier(.4,0,.2,1);
+    z-index: 5;
+  }
+  .flap-top::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 50%;
+    transform: translateX(-50%);
+    border-left: 160px solid transparent;
+    border-right: 160px solid transparent;
+    border-top: 130px solid #d4b87a;
+    filter: drop-shadow(0 4px 6px rgba(0,0,0,0.2));
+  }
+  /* sello de cera */
+  .wax-seal {
+    position: absolute;
+    top: 58px; left: 50%;
+    transform: translateX(-50%);
+    width: 42px; height: 42px;
+    background: radial-gradient(circle at 40% 35%, #c0392b, #6b1414);
+    border-radius: 50%;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.4), inset 0 1px 3px rgba(255,255,255,0.15);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    color: rgba(255,255,255,0.85);
+    z-index: 6;
+    transition: opacity 0.4s;
+  }
+
+  /* Estado abierto */
+  .envelope-wrap.open .flap-top {
+    transform: rotateX(-180deg);
+  }
+  .envelope-wrap.open .wax-seal { opacity: 0; pointer-events: none; }
+
+  /* ── OVERLAY ── */
+  #overlay {
+    position: fixed; inset: 0; z-index: 50;
+    background: rgba(10,6,2,0.85);
+    backdrop-filter: blur(6px);
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.5s ease;
+  }
+  #overlay.visible { opacity: 1; pointer-events: all; }
+
+  /* ── HOJA DE CARTA ── */
+  .letter-sheet {
+    position: relative;
+    width: min(560px, 90vw);
+    max-height: 90vh;
+    overflow-y: auto;
+    background: var(--cream);
+    border-radius: 2px;
+    padding: 52px 52px 40px;
+    box-shadow: 0 30px 80px rgba(0,0,0,0.7), 0 2px 0 var(--gold);
+    transform: translateY(40px) scale(0.96);
+    transition: transform 0.5s cubic-bezier(.34,1.36,.64,1);
+    scrollbar-width: thin;
+    scrollbar-color: var(--gold) transparent;
+  }
+  #overlay.visible .letter-sheet {
+    transform: translateY(0) scale(1);
+  }
+
+  /* Líneas de papel */
+  .letter-sheet::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: repeating-linear-gradient(
+      transparent,
+      transparent 31px,
+      rgba(180,155,100,0.18) 31px,
+      rgba(180,155,100,0.18) 32px
+    );
+    background-position: 0 78px;
+    border-radius: 2px;
+    pointer-events: none;
+  }
+
+  /* Margen izquierdo rojo */
+  .letter-sheet::after {
+    content: '';
+    position: absolute;
+    top: 0; bottom: 0; left: 72px;
+    width: 1px;
+    background: rgba(180,80,80,0.3);
+    pointer-events: none;
+  }
+
+  .letter-header {
+    text-align: right;
+    margin-bottom: 28px;
+  }
+  .letter-date {
+    font-size: 0.85rem;
+    color: #7a6040;
+    letter-spacing: 0.1em;
+    font-style: italic;
+  }
+
+  .letter-salutation {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.4rem;
+    font-style: italic;
+    color: var(--ink);
+    margin-bottom: 20px;
+  }
+
+  .letter-body {
+    font-size: 1.05rem;
+    line-height: 2rem;
+    color: #3a2a14;
+    font-weight: 300;
+    margin-bottom: 24px;
+  }
+  .letter-body p { margin-bottom: 16px; }
+
+  .letter-closing {
+    font-family: 'Playfair Display', serif;
+    font-style: italic;
+    font-size: 1.2rem;
+    color: var(--ink);
+    margin-bottom: 8px;
+  }
+  .letter-signature {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.6rem;
+    font-style: italic;
+    color: #5a3010;
+    margin-bottom: 32px;
+  }
+
+  /* ── FOTO ── */
+  .photo-area {
+    margin-top: 28px;
+    border-top: 1px solid rgba(180,155,100,0.35);
+    padding-top: 24px;
+  }
+  .photo-label {
+    font-size: 0.8rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #9a7d50;
+    margin-bottom: 14px;
+  }
+
+  .photo-drop {
+    width: 100%;
+    min-height: 160px;
+    border: 2px dashed rgba(180,155,100,0.5);
+    border-radius: 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    cursor: pointer;
+    transition: border-color 0.3s, background 0.3s;
+    position: relative;
+    overflow: hidden;
+    background: rgba(255,255,255,0.4);
+  }
+  .photo-drop:hover, .photo-drop.dragover {
+    border-color: var(--gold);
+    background: rgba(201,168,76,0.07);
+  }
+  .photo-drop input[type=file] {
+    position: absolute; inset: 0;
+    opacity: 0; cursor: pointer;
+    width: 100%; height: 100%;
+  }
+  .photo-icon { font-size: 2.2rem; opacity: 0.55; }
+  .photo-hint { font-size: 0.85rem; color: #9a7d50; font-style: italic; }
+
+  .photo-preview {
+    width: 100%;
+    max-height: 280px;
+    object-fit: cover;
+    border-radius: 4px;
+    box-shadow: 0 8px 24px var(--shadow), 0 0 0 4px var(--cream), 0 0 0 5px var(--gold);
+    display: none;
+  }
+  .photo-preview.visible { display: block; }
+  .photo-drop.has-photo { border: none; min-height: auto; background: none; }
+  .photo-drop.has-photo .photo-icon,
+  .photo-drop.has-photo .photo-hint { display: none; }
+
+  /* Botón cerrar */
+  .close-btn {
+    position: absolute;
+    top: 16px; right: 20px;
+    background: none; border: none;
+    font-size: 1.5rem; cursor: pointer;
+    color: #9a7d50;
+    transition: color 0.2s, transform 0.2s;
+    line-height: 1;
+    padding: 4px;
+  }
+  .close-btn:hover { color: var(--ink); transform: rotate(90deg); }
+</style>
+</head>
+<body>
+
+<!-- Partículas -->
+<div class="particles" id="particles"></div>
+
+<!-- Escena del sobre -->
+<div id="scene">
+  <p class="hint">Haz clic para abrir</p>
+  <div class="envelope-wrap" id="envelope" title="Abrir carta">
+    <div class="env-body"></div>
+    <div class="flap-bottom"></div>
+    <div class="flap-top"></div>
+    <div class="wax-seal">✦</div>
+  </div>
+</div>
+
+<!-- Overlay con la carta -->
+<div id="overlay">
+  <div class="letter-sheet">
+    <button class="close-btn" id="closeBtn" title="Cerrar">✕</button>
+
+    <div class="letter-header">
+      <span class="letter-date" id="letterDate"></span>
+    </div>
+
+    <p class="letter-salutation">Hola Paulis</p>
+
+    <div class="letter-body">
+      <p>
+        Es raro que esté escribiendo esto, ya que hace rato no lo hago, 
+        lo hago mas que todo porque sé que Marlon no ha hecho ese mapa y no quería perder el tiempo.
+        Estoy ahora mismo probando nuevos estilos y esto sería una prueba.
+      </p>
+      <p>
+        Pero más que una prueba, quería aprovechar esto para decirle que la quiero muchisimo,
+        ud creame que es una persona, increible y muchas más cosas. Recalco, me siento raro haciendo esto,
+        pero ya estoy en estas, entonces continuo con esto.
+      </p>
+      <p>
+        Y puede que ud diga "ay otra carta" (sorry si ya la canse digame si no quiere mas >3).
+        Pero es para mi la unica forma de decirle que la quiero mucho sin que suene tan directo, es como si pudiera expresarme mas.
+        Pero bueno, espero la haya leido, si lo ve en la mañana Buenos días Paulis, y si lo ve ahora en la noche pues que descanse Paulis la quiero mucho 💖.
+
+      </p>
+    </div>
+
+    <p class="letter-closing">Con Cariño</p>
+    <p class="letter-signature">— Juanjo</p>
+
+
+<script>
+  // Partículas flotantes
+  const container = document.getElementById('particles');
+  for (let i = 0; i < 35; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    p.style.left = Math.random() * 100 + '%';
+    p.style.setProperty('--d', (6 + Math.random() * 10) + 's');
+    p.style.setProperty('--delay', (Math.random() * 10) + 's');
+    p.style.setProperty('--x', (Math.random() * 60 - 30) + 'px');
+    p.style.width = p.style.height = (1 + Math.random() * 2.5) + 'px';
+    container.appendChild(p);
+  }
+
+  // Fecha en la carta
+  const months = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  const d = new Date();
+  document.getElementById('letterDate').textContent =
+    `${d.getDate()} de ${months[d.getMonth()]} de ${d.getFullYear()}`;
+
+  // Lógica sobre → carta
+  const envelope = document.getElementById('envelope');
+  const overlay  = document.getElementById('overlay');
+  const closeBtn = document.getElementById('closeBtn');
+
+  envelope.addEventListener('click', () => {
+    envelope.classList.add('open');
+    setTimeout(() => overlay.classList.add('visible'), 500);
+  });
+
+  closeBtn.addEventListener('click', () => {
+    overlay.classList.remove('visible');
+    setTimeout(() => envelope.classList.remove('open'), 400);
+  });
+
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) closeBtn.click();
+  });
+
+  // Foto
+  const photoInput   = document.getElementById('photoInput');
+  const photoPreview = document.getElementById('photoPreview');
+  const photoDrop    = document.getElementById('photoDrop');
+
+  function loadImage(file) {
+    if (!file || !file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+      photoPreview.src = e.target.result;
+      photoPreview.classList.add('visible');
+      photoDrop.classList.add('has-photo');
+    };
+    reader.readAsDataURL(file);
+  }
+
+  photoInput.addEventListener('change', e => loadImage(e.target.files[0]));
+
+  photoDrop.addEventListener('dragover', e => { e.preventDefault(); photoDrop.classList.add('dragover'); });
+  photoDrop.addEventListener('dragleave', () => photoDrop.classList.remove('dragover'));
+  photoDrop.addEventListener('drop', e => {
+    e.preventDefault();
+    photoDrop.classList.remove('dragover');
+    loadImage(e.dataTransfer.files[0]);
+  });
+</script>
+</body>
+</html>
